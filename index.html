@@ -616,7 +616,124 @@
 <script>
 (function(){
   "use strict";
-  var WA = "917838777222";
+
+  /* ---------- dynamic personalisation: ?name=&city=&phone= ---------- */
+  var params = new URLSearchParams(window.location.search);
+  function clean(v, max){ return (v || "").replace(/\s+/g, " ").trim().slice(0, max); }
+  var nameParam = clean(params.get("name") || params.get("restaurant"), 60);
+  var cityParam = clean(params.get("city"), 60);
+  var phoneDigits = clean(params.get("phone"), 25).replace(/\D/g, "");
+  if(phoneDigits.length === 10) phoneDigits = "91" + phoneDigits;
+  var phoneOk = phoneDigits.length >= 11 && phoneDigits.length <= 15;
+  var NAME = nameParam || "Float by Duty Free";
+  var CITY = cityParam || "Sector 75, Noida";
+  var WA = phoneOk ? phoneDigits : "917838777222";
+  var phoneDisplay = !phoneOk ? "+91 78387 77222"
+    : (WA.length === 12 && WA.indexOf("91") === 0)
+      ? "+91 " + WA.slice(2, 7) + " " + WA.slice(7)
+      : "+" + WA;
+  var SIG_NAME = nameParam ? NAME : "Float";
+  var DAL_NAME = nameParam ? NAME : "Duty Free";
+  var placeShort = cityParam ? cityParam.split(",")[0].trim() : "Sector 75";
+
+  (function personalise(){
+    if(!nameParam && !cityParam && !phoneOk) return;
+
+    document.title = NAME + " — Rooftop Lounge & Party Venue, " + CITY;
+    var meta = document.querySelector('meta[name="description"]');
+    if(meta) meta.setAttribute("content", NAME + ", " + CITY +
+      " — two-level rooftop lounge and party venue for up to 280 guests. Reserve a table or plan your party on WhatsApp.");
+
+    /* brand + hero get the name directly, sized to fit */
+    if(nameParam){
+      document.querySelectorAll(".brand").forEach(function(brand){
+        brand.setAttribute("data-dyn", "1");
+        var b = brand.querySelector("b"), span = brand.querySelector("span");
+        b.textContent = NAME.toUpperCase();
+        if(NAME.length > 14){ b.style.fontSize = ".95rem"; b.style.letterSpacing = ".1em"; }
+        else if(NAME.length > 8){ b.style.fontSize = "1.15rem"; b.style.letterSpacing = ".16em"; }
+        span.textContent = cityParam || "Rooftop Lounge";
+      });
+      var h1 = document.querySelector(".hero h1"), by = document.querySelector(".hero .by");
+      h1.setAttribute("data-dyn", "1"); by.setAttribute("data-dyn", "1");
+      h1.textContent = NAME.toUpperCase();
+      if(NAME.length > 16){ h1.style.fontSize = "clamp(1.9rem,5.5vw,3.4rem)"; h1.style.letterSpacing = ".05em"; }
+      else if(NAME.length > 10){ h1.style.fontSize = "clamp(2.2rem,6.5vw,4.2rem)"; h1.style.letterSpacing = ".07em"; }
+      else if(NAME.length > 6){ h1.style.fontSize = "clamp(2.6rem,8vw,5.5rem)"; h1.style.letterSpacing = ".1em"; }
+      by.textContent = cityParam || "Rooftop Lounge & Party Venue";
+      if(by.textContent.length > 14){ by.style.letterSpacing = ".3em"; by.style.textIndent = ".3em"; }
+    }
+
+    /* every other mention of the name / place / number, longest first */
+    var pairs = [];
+    if(cityParam) pairs.push(
+      ["Spectrum Metro Mall, Vishwakarma Road,", CITY],
+      ["Sector 75, Noida 201301", "(full address on request)"],
+      ["Spectrum Metro Mall · Vishwakarma Road · Sector 75", CITY],
+      ["Spectrum Metro Mall, Sector 75, Noida", CITY],
+      ["at Spectrum Metro Mall", "in " + CITY],
+      ["Spectrum Metro Mall, Noida", "Rooftop Lounge & Party Venue"],
+      ["Spectrum Metro Mall", CITY],
+      ["Sector 75, Noida", CITY],
+      ["Sector 75", CITY],
+      ["Noida", CITY]
+    );
+    if(nameParam) pairs.push(
+      ["Three Ways to Float", "Three Ways to Enjoy"],
+      ["Float by Duty Free", NAME],
+      ["FLOAT BY DUTY FREE", NAME.toUpperCase()],
+      ["Team Float", "Team " + NAME],
+      ["By Duty Free", cityParam || "Rooftop Lounge"],
+      ["by Duty Free", cityParam || "Rooftop Lounge"],
+      ["FLOAT", NAME.toUpperCase()],
+      ["Float", NAME],
+      ["Duty Free", NAME]
+    );
+    if(phoneOk) pairs.push(["+91 78387 77222", phoneDisplay]);
+
+    function swap(text){
+      pairs.forEach(function(p){ text = text.split(p[0]).join(p[1]); });
+      return text;
+    }
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(node){
+        var el = node.parentElement;
+        if(!el || el.closest("[data-dyn]") || el.tagName === "SCRIPT" || el.tagName === "STYLE")
+          return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var nodes = [], n;
+    while((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function(node){ node.nodeValue = swap(node.nodeValue); });
+    document.querySelectorAll("img[alt]").forEach(function(img){
+      img.alt = swap(img.alt);
+    });
+    if(cityParam && CITY.length > 9){
+      var statPlace = document.querySelectorAll(".stats b")[3];
+      if(statPlace) statPlace.style.fontSize = "1.35rem";
+    }
+
+    /* call, WhatsApp and directions links follow the same details */
+    document.querySelectorAll('a[href^="tel:"]').forEach(function(a){
+      a.href = "tel:+" + WA;
+    });
+    document.querySelectorAll('a[href*="wa.me/"]').forEach(function(a){
+      try{
+        var u = new URL(a.href);
+        u.pathname = "/" + WA;
+        var t = u.searchParams.get("text");
+        if(t) u.searchParams.set("text", swap(t));
+        a.href = u.toString();
+      }catch(e){ a.href = "https://wa.me/" + WA; }
+    });
+    if(nameParam || cityParam){
+      document.querySelectorAll('a[href*="google.com/maps/dir"]').forEach(function(a){
+        a.href = "https://www.google.com/maps/dir/?api=1&destination=" +
+          encodeURIComponent(NAME + ", " + CITY);
+      });
+    }
+  })();
 
   /* header solid on scroll */
   var header = document.getElementById("siteHeader");
@@ -656,14 +773,14 @@
     "Mains":[
       ["Butter Chicken","SIGNATURE","495","Tomato-makhani gravy, charcoal chicken, cream swirl."],
       ["Paneer Butter Masala","VEG","425","Silky tomato gravy, kasuri methi, fresh cream."],
-      ["Dal Duty Free","VEG","375","Slow black dal, white butter, ginger juliennes."],
+      ["Dal " + DAL_NAME,"VEG","375","Slow black dal, white butter, ginger juliennes."],
       ["Mutton Rogan Josh","","595","Slow-cooked mutton, Kashmiri chilli, whole spices."],
       ["Veg Dum Biryani","VEG","395","Sealed handi, saffron, mirchi ka salan, raita."],
       ["Chicken Dum Biryani","","475","Layered basmati, brown onion, mint raita."]
     ],
     "Drinks":[
-      ["The Float Signature","SIGNATURE","495","The house pour — amber, iced, fresh fruit finish."],
-      ["Sector 75 Sunset","","445","Citrus, grenadine layers, soda sparkle."],
+      ["The " + SIG_NAME + " Signature","SIGNATURE","495","The house pour — amber, iced, fresh fruit finish."],
+      [placeShort + " Sunset","","445","Citrus, grenadine layers, soda sparkle."],
       ["Classic LIIT","","545","Five spirits, cola float, lemon wedge."],
       ["Virgin Mint Cooler","ZERO PROOF","245","Mint, lime, soda — the rooftop refresher."],
       ["Cold Coffee Frappe","ZERO PROOF","275","Blended thick, chocolate drizzle."],
@@ -677,11 +794,15 @@
     ]
   };
   var tabsEl = document.getElementById("menuTabs"), gridEl = document.getElementById("menuGrid");
+  function escHtml(s){
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  }
   function renderMenu(cat){
     gridEl.innerHTML = MENU[cat].map(function(it){
-      return '<div class="mi"><div class="mi-top"><h3>' + it[0] +
-        (it[1] ? '<span class="tag">' + it[1] + '</span>' : '') +
-        '</h3><span class="dots"></span><span class="price">₹' + it[2] + '</span></div><p>' + it[3] + '</p></div>';
+      return '<div class="mi"><div class="mi-top"><h3>' + escHtml(it[0]) +
+        (it[1] ? '<span class="tag">' + escHtml(it[1]) + '</span>' : '') +
+        '</h3><span class="dots"></span><span class="price">₹' + escHtml(it[2]) + '</span></div><p>' + escHtml(it[3]) + '</p></div>';
     }).join("");
     tabsEl.querySelectorAll("button").forEach(function(b){
       var on = b.textContent === cat;
@@ -719,7 +840,7 @@
     var dateVal = v("rDate");
     var dateTxt = dateVal ? new Date(dateVal + "T00:00:00").toLocaleDateString("en-IN",
       {weekday:"short", day:"numeric", month:"short", year:"numeric"}) : "";
-    var lines = ["Hi Float by Duty Free, I want to book a table."];
+    var lines = ["Hi " + NAME + ", I want to book a table."];
     if(v("rName")) lines.push("Name: " + v("rName"));
     if(v("rPhone")) lines.push("Phone: " + v("rPhone"));
     if(dateTxt) lines.push("Date: " + dateTxt);
