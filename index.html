@@ -430,7 +430,7 @@
     .bottombar a{display:flex;align-items:center;justify-content:center;height:54px;min-height:54px;
       color:#fff;text-decoration:none;text-align:center;padding:0 4px;white-space:nowrap;
       letter-spacing:.13em;text-transform:uppercase;font-size:.78rem;font-weight:600;
-      border:1px solid rgba(230,197,132,.55);background:rgba(244,238,225,.05)}
+      border:1px solid rgba(230,197,132,.55);background:rgba(244,238,225,.05);transition:background .25s,color .25s,border-color .25s}
     .bottombar a.mid{background:linear-gradient(180deg,#e8ca8a,#c79a4b);color:#211708;border-color:#e8ca8a}
     footer{padding-bottom:48px}
   }
@@ -1277,6 +1277,17 @@
     if(Math.abs(dx) > 48) showLb(lbIdx + (dx < 0 ? 1 : -1));
     touchX = null;
   }, {passive:true});
+})();
+</script>
+<script>
+(function(){
+  var btns = document.querySelectorAll(".bottombar a");
+  btns.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      btns.forEach(function(b){ b.classList.remove("mid"); });
+      btn.classList.add("mid");
+    });
+  });
 })();
 </script>
 </body>
